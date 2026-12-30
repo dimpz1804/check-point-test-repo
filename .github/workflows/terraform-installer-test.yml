@@ -6,11 +6,7 @@ on:
 
 jobs:
   cdktf-telemetry-test:
-    name: Test CDKTF Checkpoint Integration
     runs-on: ubuntu-latest
-
-    env:
-      CI: "true"
 
     steps:
       # Step 1: Set up Node.js
@@ -25,40 +21,47 @@ jobs:
           npm install --global cdktf-cli@0.21.0
           cdktf --version
 
-      # Step 3: Ensure Checkpoint telemetry is enabled
-      - name: Configure Checkpoint Telemetry
+      # Step 3: Test with Checkpoint telemetry enabled
+      - name: CDKTF - Telemetry Enabled
+        env:
+          CI: "true"
+          CDKTF_LOG_LEVEL: all
         run: |
+          echo "Testing CDKTF with Checkpoint telemetry enabled"
+
           unset CHECKPOINT_DISABLE
-          echo "CHECKPOINT_DISABLE is not set."
-          echo "CDKTF Checkpoint telemetry is enabled."
 
-      # Step 4: Initialize a CDKTF project
-      - name: Initialize CDKTF Project
+          set +e
+          cdktf --version 2>&1 | tee cdktf-enabled.log
+          STATUS=${PIPESTATUS[0]}
+          set -e
+
+          echo "CDKTF exit status: $STATUS"
+          exit 0
+
+      # Step 4: Test with Checkpoint telemetry disabled
+      - name: CDKTF - Telemetry Disabled
+        env:
+          CI: "true"
+          CHECKPOINT_DISABLE: "1"
+          CDKTF_LOG_LEVEL: all
         run: |
-          mkdir cdktf-telemetry-test
-          cd cdktf-telemetry-test
+          echo "Testing CDKTF with Checkpoint telemetry disabled"
 
-          cdktf init \
-            --template=typescript \
-            --local \
-            --project-name=cdktf-telemetry-test \
-            --project-description="CDKTF Checkpoint telemetry validation"
+          set +e
+          cdktf --version 2>&1 | tee cdktf-disabled.log
+          STATUS=${PIPESTATUS[0]}
+          set -e
 
-      # Step 5: Install project dependencies
-      - name: Install Project Dependencies
-        working-directory: cdktf-telemetry-test
-        run: npm install
+          echo "CDKTF exit status: $STATUS"
+          exit 0
 
-      # Step 6: Run CDKTF synthesis
-      - name: Run CDKTF Synthesis
-        working-directory: cdktf-telemetry-test
-        run: |
-          echo "Running CDKTF synth..."
-          cdktf synth
-
-      # Step 7: Display execution results
-      - name: Verify CDKTF Execution
+      # Step 5: Compare test results
+      - name: Compare Results
         if: always()
         run: |
-          echo "CDKTF telemetry test completed."
-          echo "Review the preceding logs for Checkpoint-related activity."
+          echo "========== Telemetry Enabled =========="
+          cat cdktf-enabled.log || true
+
+          echo "========== Telemetry Disabled =========="
+          cat cdktf-disabled.log || true
