@@ -1,0 +1,50 @@
+name: Terraform Installer Validation
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "0 */6 * * *"
+
+jobs:
+  validate-terraform-installation:
+    runs-on: ubuntu-latest
+
+    steps:
+      # Step 1: Check HashiCorp Checkpoint API
+      - name: Check Checkpoint API
+        run: |
+          echo "Checking HashiCorp Checkpoint API..."
+
+          HTTP_STATUS=$(curl -sS \
+            -o checkpoint-response.json \
+            -w "%{http_code}" \
+            https://checkpoint-api.hashicorp.com/v1/check/terraform)
+
+          echo "HTTP Status: $HTTP_STATUS"
+
+          if [ "$HTTP_STATUS" != "200" ]; then
+            echo "::error::Checkpoint API failed with HTTP $HTTP_STATUS"
+            cat checkpoint-response.json
+            exit 1
+          fi
+
+          jq -e '.product == "terraform"' checkpoint-response.json
+
+          echo "Checkpoint API is responding successfully."
+
+      # Step 2: Install the latest Terraform version
+      - name: Install Terraform Latest
+        uses: hashicorp/setup-terraform@v4
+        with:
+          terraform_version: latest
+          terraform_wrapper: false
+
+      # Step 3: Verify installation
+      - name: Verify Terraform Installation
+        run: |
+          echo "Checking installed Terraform version..."
+          terraform version
+
+          terraform version -json | jq -r '.terraform_version'
+
+          echo "Terraform installation completed successfully."
