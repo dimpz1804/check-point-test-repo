@@ -1,0 +1,64 @@
+
+name: CDKTF Checkpoint Telemetry Test
+
+on:
+  workflow_dispatch:
+
+jobs:
+  cdktf-telemetry-test:
+    name: Test CDKTF Checkpoint Integration
+    runs-on: ubuntu-latest
+
+    env:
+      CI: "true"
+
+    steps:
+      # Step 1: Set up Node.js
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      # Step 2: Install CDKTF CLI
+      - name: Install CDKTF CLI
+        run: |
+          npm install --global cdktf-cli@0.21.0
+          cdktf --version
+
+      # Step 3: Ensure Checkpoint telemetry is enabled
+      - name: Configure Checkpoint Telemetry
+        run: |
+          unset CHECKPOINT_DISABLE
+          echo "CHECKPOINT_DISABLE is not set."
+          echo "CDKTF Checkpoint telemetry is enabled."
+
+      # Step 4: Initialize a CDKTF project
+      - name: Initialize CDKTF Project
+        run: |
+          mkdir cdktf-telemetry-test
+          cd cdktf-telemetry-test
+
+          cdktf init \
+            --template=typescript \
+            --local \
+            --project-name=cdktf-telemetry-test \
+            --project-description="CDKTF Checkpoint telemetry validation"
+
+      # Step 5: Install project dependencies
+      - name: Install Project Dependencies
+        working-directory: cdktf-telemetry-test
+        run: npm install
+
+      # Step 6: Run CDKTF synthesis
+      - name: Run CDKTF Synthesis
+        working-directory: cdktf-telemetry-test
+        run: |
+          echo "Running CDKTF synth..."
+          cdktf synth
+
+      # Step 7: Display execution results
+      - name: Verify CDKTF Execution
+        if: always()
+        run: |
+          echo "CDKTF telemetry test completed."
+          echo "Review the preceding logs for Checkpoint-related activity."
